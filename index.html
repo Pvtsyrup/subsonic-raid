@@ -259,10 +259,25 @@ function liveSeasonFrom(feed){
   const HPM=3;
   const upd=feed.updatedAt?Date.parse(feed.updatedAt):0;
   const fresh=upd&&(Date.now()-upd)<LIVE_FRESH_MS;
+  const fh=Array.isArray(feed.hits)?feed.hits:null,fd=+((feed.totals||{}).damage)||0,fld=feed.mode==="normal"?"normalHits":"hits";
+  const feedBosses=new Set([...(feed.bosses||[]).map(b=>String(b&&b.name||"")),...(fh||[]).map(h=>String(h&&h.boss||""))].filter(Boolean));
+  const sameBosses=(a,b)=>{if(!a.size||a.size!==b.size)return false;for(const x of a)if(!b.has(x))return false;return true};
+  const archBosses=s=>{const out=new Set(Object.keys(s.weak||{}));(s[fld]||[]).forEach(h=>{if(h&&h[I.boss])out.add(String(h[I.boss]))});return out};
+  // Live feeds often omit seasonId; adopt the one un-archived upcoming season that is running or that shares this boss list, so the upcoming pill is replaced by LIVE.
+  if(!feed.season){
+    const ups=(typeof UPCOMING!=="undefined"&&Array.isArray(UPCOMING)?UPCOMING:[]).filter(u=>u&&u.season&&!DATA.seasons.some(s=>s.season===u.season));
+    const t=Date.now();
+    const on=ups.filter(u=>{const a=Date.parse(u.startUtc),b=Date.parse(u.endUtc);return isFinite(a)&&isFinite(b)&&t>=a&&t<=b});
+    const bm=feedBosses.size?ups.filter(u=>sameBosses(feedBosses,new Set((u.bosses||[]).map(b=>String(b.name||""))))):[];
+    const guess=(bm.length===1?bm[0]:null)||(on.length===1?on[0]:null);
+    if(guess)feed={...feed,season:guess.season};
+  }
+  // finished season: a feed without a season number whose hits match an archived season
+  // (same hit count, total damage, and bosses) is that season, already archived; don't show it as LIVE.
+  // Hit count + damage alone is not enough for Normal: a full clear is always 50 hits and the same
+  // total (fixed boss HP), so a new season would look like every archived Normal season.
+  if(!feed.season&&fh&&fh.length&&DATA.seasons.some(s=>Array.isArray(s[fld])&&s[fld].length===fh.length&&s[fld].reduce((a,h)=>a+(+h[8]||0),0)===fd&&sameBosses(feedBosses,archBosses(s))))return null;
   const isNew=!(feed.season&&archivedNums.has(feed.season));
-  // finished season: a feed without a season number whose hit list matches an archived season (same hit count + total damage) is that season, already archived; don't show it as LIVE
-  {const fh=Array.isArray(feed.hits)?feed.hits:null,fd=+((feed.totals||{}).damage)||0,fld=feed.mode==="normal"?"normalHits":"hits";
-   if(!feed.season&&fh&&fh.length&&DATA.seasons.some(s=>Array.isArray(s[fld])&&s[fld].length===fh.length&&s[fld].reduce((a,h)=>a+(+h[8]||0),0)===fd))return null;}
   if(!isNew&&!fresh)return null;
   const everyone=feed.people.map(p=>{
     const k=(!p.me&&keyByName[String(p.name).toUpperCase()])||(p.me&&OWNER_KEY)||("live:"+p.key);
