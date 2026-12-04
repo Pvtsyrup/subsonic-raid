@@ -188,7 +188,7 @@ const DATA = {"meta":{"title":"SUBSONIC Union Raid","server":"NA","source":"","b
 /* ===== END DATA ===== */
 </script>
 <script>
-/* ===== LIVE FEED (Apps Script doGet; read-only, anonymized). Set to "" to disable. ===== */
+/* ===== LIVE FEED. Set to "" to disable. ===== */
 const LIVE_FEED_URL = "https://script.google.com/macros/s/AKfycbw-_nz0Ya0j9SPJQtCS1g1WY-pqQf0lHvZ10C2g84mlBUnRktFv0mM18qcZ5AZtnrk-/exec";
 const LIVE_POLL_MS = 60000, LIVE_FRESH_MS = 3*3600*1000;
 </script>
@@ -251,7 +251,7 @@ const archivedNums=new Set(archived.filter(s=>s.available).map(s=>s.season));
 // ---- live season (from the feed) ----
 let live=null, liveSig="", lastFetchOk=0, userPicked=false;
 let liveH=null, liveN=null, liveSigN=""; // Hard / Normal live seasons; "live" = the current mode's
-// Normal view while the raid is live but the Normal feed (exec?mode=normal) isn't deployed yet
+// Normal view while the raid is live but the Normal feed isn't available yet
 function curLive(){if(MODE!=="normal")return liveH;if(liveN)return liveN;
   return liveH?{id:"LIVE",label:liveH.label,live:true,available:true,normalNA:true,season:liveH.season,updatedAt:liveH.updatedAt,members:[],board:[],bosses:[],prog:[],total:0,hitsUsed:0,kills:0,maxHits:liveH.maxHits}:null}
 function liveSeasonFrom(feed){
@@ -605,7 +605,7 @@ function liveBadge(){
 }
 
 // ---- Union rank history tab: final union rank per season (lower is better) ----
-// Union ranking counts Hard + Normal damage together. Archived: build data; live: Hard feed + Normal feed (?mode=normal).
+// Union ranking counts Hard + Normal damage together. Archived: build data; live: Hard feed + Normal feed.
 function rkDmg(label){
   const pick=(arch,lv)=>{const s=(label.startsWith("LIVE")?lv:null)||arch.find(x=>x.label===label);return s&&s.available&&!s.normalNA?s.total:null};
   const h=pick(archivedH,liveH),n=pick(archivedN,liveN);
@@ -762,8 +762,6 @@ async function poll(){
   }catch(e){/* offline / blocked: keep showing archived (and last live) data */}
   finally{inflight=false;liveBadge()}
 }
-// Normal live feed: same Apps Script with ?mode=normal (needs the Code.gs Normal patch). Only polled while
-// the Normal view is open. A feed without mode:"normal" (old Code.gs) counts as not available.
 let inflightN=false;
 async function pollNormal(){
   if(!LIVE_FEED_URL||inflightN||MODE!=="normal")return;inflightN=true;
